@@ -1,4 +1,5 @@
 mod background;
+mod chest_diagnostics;
 mod diagnostics;
 mod input;
 mod navigator;

@@ -1,4 +1,5 @@
 use crate::{
+    chest_diagnostics::ChestDiagnostics,
     diagnostics::{
         CompatibilityMetrics, FrameMetrics, FrameUpdateTimings, RedactingLogBackend,
         ResourceMetrics, StartupMetrics, TaskPollReport, redact,
@@ -313,6 +314,7 @@ pub struct GameRuntime {
     resource_metrics: Arc<ResourceMetrics>,
     compatibility_metrics: Arc<CompatibilityMetrics>,
     task_diagnostics: Arc<TaskDiagnostics>,
+    chest_diagnostics: ChestDiagnostics,
 }
 
 impl GameRuntime {
@@ -344,6 +346,7 @@ impl GameRuntime {
             resource_metrics: Arc::new(ResourceMetrics::default()),
             compatibility_metrics: Arc::new(CompatibilityMetrics::default()),
             task_diagnostics: Arc::new(TaskDiagnostics::default()),
+            chest_diagnostics: ChestDiagnostics::default(),
         }
     }
 
@@ -363,6 +366,7 @@ impl GameRuntime {
         self.resource_metrics = Arc::new(ResourceMetrics::default());
         self.compatibility_metrics = Arc::new(CompatibilityMetrics::default());
         self.task_diagnostics = Arc::new(TaskDiagnostics::default());
+        self.chest_diagnostics = ChestDiagnostics::default();
         // The asset manager already read and verified these bytes. Do not reopen
         // the diagnostic path: it may have changed since launch preparation.
         let main_swf = request.main_swf_bytes.as_ref();
@@ -453,6 +457,7 @@ impl GameRuntime {
             self.resource_metrics.clone(),
         );
         let external = ZmExternalInterface {
+            chest_probe_ready: self.chest_diagnostics.callback_ready.clone(),
             page_url: request.movie_url.clone(),
             game: request.game,
             account: request.account_name.clone(),
@@ -608,6 +613,21 @@ impl GameRuntime {
             player.render();
             render_submit_elapsed = Some(render_started.elapsed());
         }
+        if due
+            && session.game == GameKind::Zm5
+            && self
+                .chest_diagnostics
+                .callback_ready
+                .load(std::sync::atomic::Ordering::Relaxed)
+            && self.chest_diagnostics.poll_due(now)
+            && let ExternalValue::String(state) = player.call_internal_interface(
+                "zmLinuxReadChestState",
+                std::iter::empty::<ExternalValue>(),
+            )
+        {
+            self.chest_diagnostics
+                .record(&state, session.started_at.elapsed());
+        }
         let frame_rate = player.frame_rate();
         drop(player);
         let tasks_after = run_local_tasks(&session.task_queue);
@@ -740,6 +760,14 @@ impl GameRuntime {
         output.push_str(&self.task_diagnostics.summary());
         output.push_str(&self.resource_metrics.summary());
         output.push_str(&self.compatibility_metrics.summary());
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.game == GameKind::Zm5)
+        {
+            output.push_str("Game compatibility: monster_birth_lookup=official_original; chest_probe=read_only_250ms\n");
+            output.push_str(&self.chest_diagnostics.summary());
+        }
         output.push_str("Recent sanitized AVM log:\n");
         output.push_str(&self.traces.lock().unwrap().summary(40));
         redact(&output, &self.secrets)
@@ -810,6 +838,7 @@ fn run_local_tasks(queue: &TaskQueue) -> TaskPollReport {
 }
 
 struct ZmExternalInterface {
+    chest_probe_ready: Arc<std::sync::atomic::AtomicBool>,
     page_url: String,
     game: GameKind,
     account: String,
@@ -898,7 +927,12 @@ impl ExternalInterfaceProvider for ZmExternalInterface {
         }
     }
 
-    fn on_callback_available(&self, _name: &str) {}
+    fn on_callback_available(&self, name: &str) {
+        if name == "zmLinuxReadChestState" {
+            self.chest_probe_ready
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
 
     fn get_id(&self) -> Option<String> {
         Some("zm-linux".into())
