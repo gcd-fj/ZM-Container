@@ -2,7 +2,7 @@
 
 使用 Rust 编写的造梦西游 4 / 5 桌面客户端，采用 egui + 内嵌 Ruffle。游戏资源在启动时从官方地址获取，不随程序分发。
 
-当前发布版本：[v0.1.3](https://github.com/gcd-fj/ZM-Container/releases/tag/v0.1.3)。
+当前发布版本：[v0.1.4](https://github.com/gcd-fj/ZM-Container/releases/tag/v0.1.4)。
 
 项目原名 ZM-LINUX，现名 **ZM-Container**，仓库地址为 [gcd-fj/ZM-Container](https://github.com/gcd-fj/ZM-Container)。新构建的可执行程序名为 `zm-container`，Windows 为 `zm-container.exe`；已发布历史版本的附件仍保留原文件名。
 
@@ -41,6 +41,8 @@ cargo build --release --locked --bin zm-container
 分段耗时、空闲 CPU/RSS 采样及两款游戏的性能验收步骤见 [性能采样与验收](docs/PERFORMANCE.md)。诊断中的 `tick_hz` 表示宿主调用播放器的频率，不等同于实际游戏呈现帧率。
 
 造梦西游 5 卡顿与通关宝箱问题的验证范围见 [排查记录](docs/PERFORMANCE-2026-09-30.md)。当前代码已撤回出生点查询优化，保持官方出怪与死亡查询，并保留隐藏日志排版优化和只读宝箱状态诊断。
+
+v0.1.4 同时修复快速养成礼包的日期解析兼容问题；用户已实机确认礼包页恢复显示，之前报告的 BOSS 也恢复掉落，宝箱缺失的具体根因尚未独立确认。
 
 Windows 使用 MSVC Rust 工具链及 Visual Studio C++ 构建工具，执行同样的 Cargo 命令，程序为 `target/release/zm-container.exe`。
 
