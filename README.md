@@ -40,7 +40,7 @@ cargo build --release --locked --bin zm-container
 
 分段耗时、空闲 CPU/RSS 采样及两款游戏的性能验收步骤见 [性能采样与验收](docs/PERFORMANCE.md)。诊断中的 `tick_hz` 表示宿主调用播放器的频率，不等同于实际游戏呈现帧率。
 
-造梦西游 5 怪物死亡时的卡顿调用栈、出生点查询与隐藏日志排版优化和验证范围见 [本次排查记录](docs/PERFORMANCE-2026-09-30.md)。
+造梦西游 5 卡顿与通关宝箱问题的验证范围见 [排查记录](docs/PERFORMANCE-2026-09-30.md)。当前代码已撤回出生点查询优化，保持官方出怪与死亡查询，并保留隐藏日志排版优化和只读宝箱状态诊断。
 
 Windows 使用 MSVC Rust 工具链及 Visual Studio C++ 构建工具，执行同样的 Cargo 命令，程序为 `target/release/zm-container.exe`。
 
