@@ -11,7 +11,7 @@ import tempfile
 root = Path(__file__).resolve().parent.parent
 fixture = root / "crates/zm-player/tests/fixtures"
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("name", nargs="?", default="JsonNumbers", choices=["JsonNumbers", "ArraySortOn", "ByteArrayRoundTrip", "SlowCallbackTrace", "MonsterBirthLookup", "HiddenTextLog", "ChestStateProbe"])
+parser.add_argument("name", nargs="?", default="JsonNumbers", choices=["ActivityDates", "JsonNumbers", "ArraySortOn", "ByteArrayRoundTrip", "SlowCallbackTrace", "MonsterBirthLookup", "HiddenTextLog", "ChestStateProbe"])
 name = parser.parse_args().name
 if name in ("MonsterBirthLookup", "HiddenTextLog"):
     fixture = root / "crates/zm-assets/tests/fixtures"

@@ -1169,6 +1169,15 @@ pub fn parse_full_date<'gc>(
     for item in date
         .split(string_utils::swf_is_whitespace)
         .filter(|s| !s.is_empty())
+        .flat_map(|item| {
+            // Flash also accepts YYYY/M/D-HH:MM:SS. Only split a valid
+            // date/clock pair; a minus sign in GMT-0800 must stay intact.
+            let pair = item
+                .split_once(b'-')
+                .filter(|(date, time)| parse_date(date).is_some() && parse_hms(time).is_some());
+            let (first, second) = pair.map_or((item, None), |(date, time)| (date, Some(time)));
+            std::iter::once(first).chain(second)
+        })
     {
         if let Some((year, month, day)) = parse_date(item) {
             // Parse YYYY/MM/DD, MM/DD/YYYY, Mon/DD/YYYY

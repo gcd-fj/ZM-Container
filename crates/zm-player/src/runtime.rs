@@ -712,7 +712,7 @@ impl GameRuntime {
 
     pub fn diagnostics(&self) -> String {
         let mut output = format!(
-            "ZM-Container={}\nRuffle revision={}\nRuffle patches=json-number-precision-v1,date-formats-v1,bitmap-cache-origin-v1,timeline-overlay-v2,visible-render-bounds-v1,empty-filter-bounds-v1,sort-on-primitives-v1,slow-phase-trace-v1,json-owned-tree-v1,data-phase-trace-v1,rewind-linear-v1,bytearray-buffer-move-v1,callback-phase-trace-v1,avm2-stack-sample-v1,text-layout-total-v1\nMode=embedded\nVolume={:.2}\n",
+            "ZM-Container={}\nRuffle revision={}\nRuffle patches=json-number-precision-v1,date-formats-v2,bitmap-cache-origin-v1,timeline-overlay-v2,visible-render-bounds-v1,empty-filter-bounds-v1,sort-on-primitives-v1,slow-phase-trace-v1,json-owned-tree-v1,data-phase-trace-v1,rewind-linear-v1,bytearray-buffer-move-v1,callback-phase-trace-v1,avm2-stack-sample-v1,text-layout-total-v1\nMode=embedded\nVolume={:.2}\n",
             env!("CARGO_PKG_VERSION"),
             RUFFLE_REVISION,
             self.volume
