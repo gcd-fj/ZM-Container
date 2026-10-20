@@ -8,7 +8,7 @@ use swf::avm2::{
 };
 use zm_core::{GameKind, Result, ZmError};
 
-mod monster_birth;
+mod abc_support;
 mod text_log;
 
 const SYMBOL_CLASS: u16 = 76;
@@ -132,13 +132,10 @@ fn patch_zm5_runtime(body: &mut Vec<u8>) -> Result<()> {
             let main_program = payload
                 .windows(b"CreateGmCmd".len())
                 .any(|p| p == b"CreateGmCmd");
-            let birth_manager = payload
-                .windows(b"ManCreateManager".len())
-                .any(|p| p == b"ManCreateManager");
             let text_logger = payload
                 .windows(b"SimpleTextLog".len())
                 .any(|p| p == b"SimpleTextLog");
-            if main_program || birth_manager || text_logger {
+            if main_program || text_logger {
                 let abc_offset = do_abc_data_offset(payload)?;
                 let mut abc = AbcReader::new(&payload[abc_offset..])
                     .read()
@@ -151,15 +148,14 @@ fn patch_zm5_runtime(body: &mut Vec<u8>) -> Result<()> {
                         ));
                     }
                 }
-                let birth_lookup = monster_birth::patch(&mut abc);
-                if birth_manager {
-                    tracing::info!(target: "zm_perf", applied = birth_lookup, "ZM5 guarded birth lookup fast path");
-                }
+                // Keep the official spawn/death lookup bytecode unchanged.
+                // A missing battle reward requires gameplay equivalence before
+                // any game-specific lookup optimization can be enabled again.
                 let hidden_log = text_log::patch(&mut abc);
                 if text_logger {
                     tracing::info!(target: "zm_perf", applied = hidden_log, "ZM5 deferred hidden text log");
                 }
-                if !main_program && !birth_lookup && !hidden_log {
+                if !main_program && !hidden_log {
                     cursor = end;
                     continue;
                 }
@@ -650,6 +646,7 @@ mod birth_lookup_tests {
                     .unwrap();
                 body
             }
+            b"ZWS" => decode_zws(source).unwrap(),
             _ => panic!("unexpected fixture compression"),
         }
     }
@@ -719,11 +716,9 @@ mod birth_lookup_tests {
     }
 
     #[test]
-    fn birth_lookup_preserves_values_nested_enumeration_removal_and_rebuild() {
+    fn runtime_preserves_official_monster_lookup_bytecode() {
         let patched = patch_swf(FIXTURE);
-        let mut abc = abc_with_lookup(FIXTURE);
-        assert!(monster_birth::patch(&mut abc));
-        assert_eq!(abc, abc_with_lookup(&patched));
+        assert_eq!(abc_with_lookup(FIXTURE), abc_with_lookup(&patched));
         for behavior in [LoadBehavior::Blocking, LoadBehavior::Streaming] {
             run(FIXTURE, behavior);
             run(&patched, behavior);
@@ -731,149 +726,40 @@ mod birth_lookup_tests {
     }
 
     #[test]
-    fn birth_lookup_is_idempotent_and_skips_unrecognized_bytecode() {
-        let original = abc_with_lookup(FIXTURE);
-        let mut patched = original.clone();
-        assert!(monster_birth::patch(&mut patched));
-        let once = patched.clone();
-        assert!(!monster_birth::patch(&mut patched));
-        assert_eq!(patched, once);
-        // Find the body changed by the patch, without depending on compiler indices.
-        let index = original
-            .method_bodies
-            .iter()
-            .zip(&once.method_bodies)
-            .position(|(a, b)| a.code != b.code)
-            .unwrap();
-        let mut unknown = original.clone();
-        unknown.method_bodies[index].code.insert(0, 0x02); // unrecognized NOP
-        let unchanged = unknown.clone();
-        assert!(!monster_birth::patch(&mut unknown));
-        assert_eq!(unknown, unchanged);
-        let mut wrong_branch = original;
-        let code = &mut wrong_branch.method_bodies[index].code;
-        use swf::extensions::ReadSwfExt;
-        let mut reader = AbcReader::new(code);
-        let mut jump = None;
-        while !reader.as_slice().is_empty() {
-            let offset = code.len() - reader.as_slice().len();
-            if matches!(reader.read_op().unwrap(), Op::Jump { .. }) {
-                jump = Some(offset);
-                break;
-            }
-        }
-        code[jump.unwrap() + 1] ^= 1;
-        let unchanged = wrong_branch.clone();
-        assert!(!monster_birth::patch(&mut wrong_branch));
-        assert_eq!(wrong_branch, unchanged);
-    }
-
-    #[test]
-    fn birth_lookup_skips_a_changed_builder_or_unrelated_class() {
-        let mut changed_builder = abc_with_lookup(FIXTURE);
-        let method = changed_builder
-            .instances
-            .iter()
-            .flat_map(|i| &i.traits)
-            .find_map(|t| {
-                if multiname_local_name(&changed_builder, t.name) != Some(b"buildBirthFromObjectVo")
-                {
-                    return None;
-                }
-                match t.kind {
-                    TraitKind::Method { method, .. } => Some(method),
-                    _ => None,
-                }
-            })
-            .unwrap();
-        let body = changed_builder.methods[method.0 as usize].body.unwrap();
-        changed_builder.method_bodies[body.0 as usize].code = vec![0x47];
-        let unchanged = changed_builder.clone();
-        assert!(!monster_birth::patch(&mut changed_builder));
-        assert_eq!(changed_builder, unchanged);
-
-        let mut unrelated = abc_with_lookup(FIXTURE);
-        let manager = unrelated
-            .instances
-            .iter()
-            .position(|i| multiname_local_name(&unrelated, i.name) == Some(b"ManCreateManager"))
-            .unwrap();
-        let other = unrelated
-            .instances
-            .iter()
-            .find(|i| multiname_local_name(&unrelated, i.name) == Some(b"MonsterBirthLookup"))
-            .unwrap()
-            .name;
-        unrelated.instances[manager].name = other;
-        let unchanged = unrelated.clone();
-        assert!(!monster_birth::patch(&mut unrelated));
-        assert_eq!(unrelated, unchanged);
-    }
-
-    #[test]
-    #[ignore = "manual release benchmark; no wall-clock threshold in CI"]
-    fn profile_birth_lookup() {
-        let patched = patch_swf(FIXTURE);
-        let mut before = Vec::new();
-        let mut after = Vec::new();
-        for round in 0..7 {
-            if round % 2 == 0 {
-                before.push(run(FIXTURE, LoadBehavior::Blocking));
-                after.push(run(&patched, LoadBehavior::Blocking));
-            } else {
-                after.push(run(&patched, LoadBehavior::Blocking));
-                before.push(run(FIXTURE, LoadBehavior::Blocking));
-            }
-        }
-        before.sort_unstable();
-        after.sort_unstable();
-        eprintln!(
-            "44-entry dictionary, 8 death checks, 40 dependency lookups each: original_median_ms={} patched_median_ms={} original={before:?} patched={after:?}",
-            before[3], after[3]
-        );
-    }
-
-    #[test]
-    #[ignore = "optional read-only check against a locally cached game SWF"]
-    fn verify_local_birth_lookup_patch() {
+    #[ignore = "optional read-only check against an unpatched local game SWF"]
+    fn verify_local_spawn_bytecode_is_preserved() {
         let source =
             std::fs::read(std::env::var("ZM_PROBE_SWF").expect("set ZM_PROBE_SWF")).unwrap();
-        let mut abc = abc_with_lookup(&source);
-        let before = abc.clone();
-        assert!(
-            monster_birth::patch(&mut abc),
-            "cached method no longer matches reviewed lookup"
-        );
-        let changed = before
-            .method_bodies
-            .iter()
-            .zip(&abc.method_bodies)
-            .filter(|(a, b)| a != b)
-            .count();
-        assert_eq!(changed, 1);
-        let mut encoded = Vec::new();
-        AbcWriter::new(&mut encoded).write(abc.clone()).unwrap();
-        let roundtrip = AbcReader::new(&encoded).read().unwrap();
-        assert!(roundtrip.method_bodies == abc.method_bodies);
-        let mut reencoded = Vec::new();
-        AbcWriter::new(&mut reencoded).write(roundtrip).unwrap();
-        // Real constant pools contain NaN, which is unequal to itself under
-        // AbcFile's derived PartialEq. Compare the serialized bits instead.
-        assert!(encoded == reencoded, "ABC encoding changed on roundtrip");
-        // Other independent runtime patches may share the same ABC tag.
-        text_log::patch(&mut abc);
-        encoded.clear();
-        AbcWriter::new(&mut encoded).write(abc).unwrap();
-        let through_runtime = abc_with_lookup(&patch_swf(&source));
-        let mut runtime_bytes = Vec::new();
-        AbcWriter::new(&mut runtime_bytes)
-            .write(through_runtime)
-            .unwrap();
-        assert!(
-            runtime_bytes == encoded,
-            "SWF pipeline did not apply the expected method patch"
-        );
-        eprintln!("Local game lookup recognized; exactly one method changed; ABC roundtrip OK");
+        let original = abc_with_lookup(&source);
+        let runtime = abc_with_lookup(&patch_swf(&source));
+        for (package, name) in [
+            (
+                &b"com.wdcgame.engine.managers"[..],
+                &b"ManCreateManager"[..],
+            ),
+            (&b"com.wdcgame.engine.model"[..], &b"MonsterBirthVO"[..]),
+            (&b"controllers.battle"[..], &b"EntityDeadCmd"[..]),
+            (&b"viewers.container"[..], &b"BattleMapBase"[..]),
+        ] {
+            let instance = original
+                .instances
+                .iter()
+                .find(|i| abc_support::qualified(&original, i.name, package, name))
+                .expect("gameplay class");
+            for member in &instance.traits {
+                let method = match member.kind {
+                    TraitKind::Method { method, .. }
+                    | TraitKind::Getter { method, .. }
+                    | TraitKind::Setter { method, .. } => method,
+                    _ => continue,
+                };
+                let body = original.methods[method.0 as usize].body.unwrap().0 as usize;
+                assert_eq!(
+                    original.method_bodies[body], runtime.method_bodies[body],
+                    "gameplay method changed"
+                );
+            }
+        }
     }
 }
 

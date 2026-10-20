@@ -3,7 +3,7 @@
 //! public TextField getter synchronize history before it is displayed/read.
 //! This is a game-specific patch, not a change to Flash TextField semantics.
 
-use super::monster_birth::{encode, qualified, read_ops, refers_to};
+use super::abc_support::{encode, qualified, read_ops, refers_to};
 use super::multiname_local_name;
 use swf::avm2::types::{
     AbcFile, Index, MethodBody, MethodFlags, Multiname, Namespace, Op, TraitKind,
