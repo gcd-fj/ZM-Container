@@ -11,10 +11,10 @@ Regression: `cargo test -p zm-player --test json_numbers` runs a small SWF throu
 Remove the patch and vendor copy together only after a reviewed upstream revision passes the same regression.
 
 Additional compatibility fixes:
-- `date.rs`: accepts one- or two-digit month/day fields and clock fields, including HH:MM. Official Activity.xml uses dates such as 2026/8/27-00:00:01; the game replaces the hyphen with a space before Date parsing. Two-digit-only parsing returns NaN and incorrectly hides activities. The AVM2 fixture covers game-style dates.
+- `date.rs` (`date-formats-v2`): accepts one- or two-digit month/day fields and clock fields, including HH:MM. Also accepts a hyphen between a slash-separated date and clock, such as `2026/10/14-00:00:00`. Some activity paths replace that hyphen with a space, but the limited-shop preview filter passes it directly to Date. Returning NaN there silently excludes active gifts. The parser only splits valid date/clock pairs and preserves negative GMT/UTC offsets. `cargo test -p zm-player --test date_formats --locked` covers constructor/static parsing, the preview comparison, timezone offsets, malformed inputs and both loading modes.
 - `display_object.rs`: bitmap caches include the rasterization origin relative to the object's transform in their validity key. Bounds can move without changing texture size, particularly with hidden animated children; reusing the old pixels at a new origin causes jitter. Whole-object translation still reuses the cache. Regression: `cargo test -p ruffle_core --lib bitmap_cache_regression`.
 
-Real-account activity visibility and chest rendering need verification after restarting the rebuilt application.
+On 2026-10-21, the user confirmed that the growth gift shop displays correctly in the rebuilt application and that previously reported BOSS drops appear again. The date-parsing regression explains the shop filter failure; this observation does not establish the separate cause of the earlier missing chest.
 
 Timeline overlay fix: `movie_clip.rs` preserves surviving sibling anchors when a rewind replaces timeline graphics. Previously a re-created button background could be appended above a script-added label. `timeline_rewind_preserves_script_overlay_order` reproduces forward/rewind hover-state transitions with a synthetic SWF (source and generator in the repo); it fails at frame 1 before the fix. Diagnostic patch marker: timeline-overlay-v1.
 

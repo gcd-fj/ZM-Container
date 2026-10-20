@@ -205,3 +205,12 @@ ZM_PROBE_SWF=/path/to/cached-game.swf cargo test -p zm-assets --lib --locked ver
 
 
 本轮本地验证结果：工作区 **143 项通过、4 项忽略**，严格 Clippy、格式与差异检查通过；对官方原始主程序的字节码检查通过。Linux release 编译完成，已核对 ELF、只读诊断标记及原查询标记，产物不再包含旧出生点快速路径标记。记录在 `target/perf/chest-workspace-tests.txt`、`chest-clippy.txt`、`chest-official-bytecode-check.txt` 和 `chest-release-build.txt`。这些改动尚未发布；已收到邪·瑶瑶宝箱出现的用户反馈，尚未完成邪·悟空噩梦模式的同条件复测。
+
+
+## 2026-10-21：养成礼包日期兼容修复与实机反馈
+
+用户对照 Proton 中的官方 Windows 微端，确认同一活动的“养成礼包”页应有商品卡片、余额和分页。当前官方 `GlobalBuy` 配置包含有效礼包，时间格式为 `2026/10/14-00:00:00`。`Double11Proxy.getDiscountData` 通过 `DateModelManager.getRemainTimeByStr` 直接解析该格式；旧 Ruffle 解析器返回 NaN，使预告时间比较为假、有效礼包被静默排除。此路径不会因此直接抛出脚本异常，普通模块 trace 无法反映这个问题。
+
+`date-formats-v2` 只对有效的斜线日期/时钟组合拆分连字符，保留原有空格分隔格式及 `GMT-0800` 等负时区。新增独立 AVM2 回归，修复前稳定输出 `ACTIVITY_DATE_FAIL 2026/10/14-00:00:00 -> NaN`，修复后在两种加载方式下检查 Date 构造、Date.parse、预告时间比较、正负时区和无效输入。播放器 62 项测试通过、1 项手工基准忽略，Linux release 构建完成。
+
+用户随后确认：“测试过了，正常了，包括之前的 BOSS 也有掉落了”。据此记录礼包页与此前 BOSS 掉落的实机恢复结果；没有新的同条件过程采样，不能将宝箱缺失根因直接归到日期解析或此前的出生点优化。当前继续保留官方出生点查询与只读宝箱诊断，不宣称所有实战卡顿已经消除。

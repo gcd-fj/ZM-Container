@@ -104,7 +104,7 @@ ZM4 桥接提供只读 `zmLinuxReadVipState` 回调，点击诊断时读取游�
 
 ### 活动日期与滤镜缓存
 
-活动入口使用 `Activity.xml` 起止时间，游戏将 `YYYY/M/D-HH:MM:SS` 转成空格分隔后交给 Date。固定 Ruffle 原解析器仅接受两位月/日和完整秒字段，会返回 NaN。vendor Date 兼容一位月/日及 HH:MM，AVM2 测试同时覆盖新格式和已有格式。
+活动入口使用 `Activity.xml` 起止时间，部分游戏代码将 `YYYY/M/D-HH:MM:SS` 转成空格分隔后交给 Date。固定 Ruffle 原解析器仅接受两位月/日和完整秒字段，会返回 NaN。vendor Date 兼容一位月/日及 HH:MM。快速养成礼包的 `Double11Proxy.getDiscountData` 还会通过 `getRemainTimeByStr` 直接解析带连字符的 `GlobalBuy.previewTime`，因此 `date-formats-v2` 同时支持斜线日期与时间之间的连字符，避免有效礼包被 NaN 比较静默排除。仅拆分已校验的日期/时间对，保留 `GMT-0800` 等负时区。`date_formats` AVM2 回归覆盖 Date 构造、Date.parse、预告时间比较、时区及无效输入，并在两种加载模式下执行。该修复不修改官方 SWF、商城配置或购买资格。2026-10-21 用户已实机确认养成礼包页恢复正常显示。
 
 活跃宝箱是静态位图加隐藏的动画特效，未达标时应用灰度滤镜。缓存原本只比较矩阵线性部分和尺寸，忽略相对绘制起点；边界起点移动但尺寸不变时会把旧像素画到新位置。新增 source_origin 缓存键，保留整体平移时的缓存复用，独立回归纳入 CI。两项修改均需实机重启确认最终 UI 表现。
 
