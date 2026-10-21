@@ -1,5 +1,6 @@
 mod config;
 mod credentials;
+mod directory_migration;
 mod file_credentials;
 mod paths;
 mod private_file;
