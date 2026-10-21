@@ -49,15 +49,6 @@ fn install_at(data_home: &Path, executable: &Path, icon: &[u8]) -> Result<(), St
     if !executable.is_absolute() {
         return Err("桌面入口的程序路径必须是绝对路径".into());
     }
-    let applications = data_home.join("applications");
-    fs::create_dir_all(&applications).map_err(|error| format!("创建桌面入口目录失败：{error}"))?;
-    let desktop_path = applications.join(format!("{APP_ID}.desktop"));
-    let desktop = format!(
-        "[Desktop Entry]\nType=Application\nName=ZM-Container\nComment=造梦西游跨平台桌面客户端\nExec={}\nIcon={APP_ID}\nCategories=Game;\nKeywords=造梦西游;西游;Linux;\nStartupWMClass={APP_ID}\nTerminal=false\n",
-        quote_exec(executable)
-    );
-    atomic_write(&desktop_path, desktop.as_bytes())?;
-
     let source = image::load_from_memory(icon).map_err(|error| format!("内置图标损坏：{error}"))?;
     for size in ICON_SIZES {
         let directory = data_home.join(format!("icons/hicolor/{size}x{size}/apps"));
@@ -78,6 +69,16 @@ fn install_at(data_home: &Path, executable: &Path, icon: &[u8]) -> Result<(), St
             .map_err(|error| format!("写入图标失败：{error}"))?;
         fs::rename(&temporary, &path).map_err(|error| format!("安装图标失败：{error}"))?;
     }
+    // Publish the desktop entry only after every referenced icon is available.
+    let applications = data_home.join("applications");
+    fs::create_dir_all(&applications).map_err(|error| format!("创建桌面入口目录失败：{error}"))?;
+    let desktop_path = applications.join(format!("{APP_ID}.desktop"));
+    let desktop = format!(
+        "[Desktop Entry]\nType=Application\nName=ZM-Container\nComment=造梦西游跨平台桌面客户端\nExec={}\nIcon={APP_ID}\nCategories=Game;\nKeywords=造梦西游;西游;Linux;\nStartupWMClass={APP_ID}\nTerminal=false\n",
+        quote_exec(executable)
+    );
+    atomic_write(&desktop_path, desktop.as_bytes())?;
+
     Ok(())
 }
 
@@ -125,6 +126,38 @@ fn refresh_caches() {
             .args(["-f", "-t", &icon_cache])
             .status();
     }
+    if env::var("XDG_CURRENT_DESKTOP").is_ok_and(|value| {
+        value
+            .split(':')
+            .any(|part| part.eq_ignore_ascii_case("KDE"))
+    }) {
+        // Plasma/KWin retain their own service and icon caches. GTK's cache
+        // refresh alone does not invalidate an icon previously cached as missing.
+        for command in ["kbuildsycoca6", "kbuildsycoca5"] {
+            match Command::new(command).status() {
+                Ok(status) => {
+                    if !status.success() {
+                        tracing::warn!(command, "刷新 KDE 桌面入口缓存失败");
+                    }
+                    break;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => {
+                    tracing::warn!(command, %error, "无法刷新 KDE 桌面入口缓存");
+                    break;
+                }
+            }
+        }
+        let _ = Command::new("dbus-send")
+            .args([
+                "--session",
+                "--type=signal",
+                "/KIconLoader",
+                "org.kde.KIconLoader.iconChanged",
+                "int32:0",
+            ])
+            .status();
+    }
 }
 
 #[cfg(test)]
@@ -155,6 +188,25 @@ mod tests {
         assert!(!desktop_path.exists());
         assert!(!icon_path.exists());
         assert!(!desktop.to_ascii_lowercase().contains("password"));
+    }
+
+    #[test]
+    fn invalid_icon_does_not_publish_a_broken_desktop_entry() {
+        let directory = tempfile::tempdir().unwrap();
+        assert!(
+            install_at(
+                directory.path(),
+                Path::new("/tmp/zm-container"),
+                b"invalid PNG"
+            )
+            .is_err()
+        );
+        assert!(
+            !directory
+                .path()
+                .join(format!("applications/{APP_ID}.desktop"))
+                .exists()
+        );
     }
 
     #[test]
