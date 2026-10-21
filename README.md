@@ -2,7 +2,7 @@
 
 使用 Rust 编写的造梦西游 4 / 5 桌面客户端，采用 egui + 内嵌 Ruffle。游戏资源在启动时从官方地址获取，不随程序分发。
 
-当前发布版本：[v0.1.4](https://github.com/gcd-fj/ZM-Container/releases/tag/v0.1.4)。
+当前发布版本：[v0.1.5](https://github.com/gcd-fj/ZM-Container/releases/tag/v0.1.5)。
 
 项目原名 ZM-LINUX，现名 **ZM-Container**，仓库地址为 [gcd-fj/ZM-Container](https://github.com/gcd-fj/ZM-Container)。新构建的可执行程序名为 `zm-container`，Windows 为 `zm-container.exe`；已发布历史版本的附件仍保留原文件名。
 
@@ -82,9 +82,11 @@ Linux 配置默认位于 `~/.config/zm/`；设置了有效的 `XDG_CONFIG_HOME` 
 
 文件采用同目录临时文件原子替换；密码文件读写加进程间锁，后台执行，正常退出前等待队列完成。配置或密码文件损坏时会报错并保留原内容，需备份修复后重试；密码解析错误不显示源文件内容。
 
-缓存、游戏存档和日志继续使用原目录：Linux 缓存默认在 `~/.cache/zm-linux`，数据与日志在 `~/.local/share/zm-linux`；Windows 使用原系统缓存及本地数据目录。
+缓存、游戏存档和日志统一使用 `zm` 目录：Linux 缓存默认在 `~/.cache/zm/`，数据在 `~/.local/share/zm/`，日志在其 `logs/` 子目录。Windows 缓存在 `%LOCALAPPDATA%\zm\cache\`，数据在 `%LOCALAPPDATA%\zm\`；macOS 缓存在 `~/Library/Caches/zm/`，数据与配置在 `~/Library/Application Support/zm/`。
 
-改名保留应用标识 `io.github.gcd-fj.zm-linux`、原数据目录和游戏桥接标识，确保桌面入口更新、账号、缓存与存档继续兼容。历史性能记录中的旧程序名表示当时实际测量的产物。
+首次启动时自动复制旧 `zm-linux` 目录中的两款游戏缓存、SharedObject 存档和历史日志，保留旧文件作为备份，不覆盖新目录已有文件。迁移记录保存在配置目录，清缓存后不会重新导入旧缓存。升级时请先退出旧版客户端，避免新旧版本同时写入不同的数据目录。
+
+改名保留应用标识 `io.github.gcd-fj.zm-linux` 和游戏桥接标识，确保桌面入口更新、账号、缓存与存档继续兼容。历史性能记录中的旧程序名表示当时实际测量的产物。
 
 主 SWF 按内容哈希发布，清单最后切换。更新失败时可以使用校验通过且匹配当前桥接版本的旧缓存；补丁更新会触发重新下载。运行时资源按版本隔离、合并相同请求。清理资源不会删除新架构数据目录中的游戏 SharedObject，后者按游戏和 UID 分开。
 

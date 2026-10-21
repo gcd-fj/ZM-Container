@@ -53,7 +53,7 @@ python3 packaging/build.py --platform macos
 
 脚本默认设置 `MACOSX_DEPLOYMENT_TARGET=13.0`；这是构建最低系统目标，实际最低版本兼容性需要对应机器验证。程序使用 wgpu 的 macOS 后端，不需要安装 Wine。打包脚本检查 Mach-O 架构和动态库依赖；若发现 Homebrew 或其他非系统动态库，会停止打包，避免生成只在构建机能运行的应用。
 
-`.app` 包含 `Contents/Info.plist`、`Contents/MacOS/zm-container` 和图标、许可文件。DMG 生成在 `dist/`，并提供 Applications 入口。配置目录为 `~/Library/Application Support/zm/`，游戏数据和日志仍位于 `dirs` 对应的原 `zm-linux` 数据目录。
+`.app` 包含 `Contents/Info.plist`、`Contents/MacOS/zm-container` 和图标、许可文件。DMG 生成在 `dist/`，并提供 Applications 入口。配置目录为 `~/Library/Application Support/zm/`，游戏数据与配置共用 `zm` 数据目录，日志位于其 `logs/` 子目录；旧 `zm-linux` 数据在首次启动时复制迁移，保留原文件。
 
 ### 签名与公证
 
