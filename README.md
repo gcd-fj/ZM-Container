@@ -104,10 +104,10 @@ bash tools/build-bridges.sh
 
 ## AppImage
 
-安装 `linuxdeploy` 后执行 `./packaging/appimage/build.sh`。产物位于 `dist/`，包含程序及校验文件，不捆绑游戏资源。
+安装 `linuxdeploy` 后执行 `./packaging/appimage/build.sh`。产物位于 `dist/`，AppImage 内含程序及许可文件，另附校验文件，不捆绑游戏资源。
 
 推送与工作区版本一致的 `v` 标签后，CI 会在 Linux / Windows / macOS Apple Silicon 检查通过后，将 AppImage、Windows EXE 压缩包、macOS DMG 和 SHA256 校验文件统一发布到 [GitHub Releases](https://github.com/gcd-fj/ZM-Container/releases)。也可在 Actions 中手动运行 CI，仅生成测试下载产物。未配置发行签名时 Windows、macOS 安装包可能出现系统信任提示，详情见 [打包说明](docs/PACKAGING.md)。
 
 ## 许可
 
-项目使用 MIT，第三方来源见 [第三方说明](THIRD_PARTY_LICENSES.md)。游戏程序、资源、商标及服务属于各自权利人。
+项目代码采用 [MITNC-1.0（MIT + NO CLAUDE）](LICENSE) 许可证。第三方组件仍适用各自的许可证，详见 [第三方说明](THIRD_PARTY_LICENSES.md)。游戏程序、资源、商标及服务属于各自权利人。

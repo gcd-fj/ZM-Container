@@ -18,6 +18,10 @@ rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/bin" "${APPDIR}/usr/share/applications" "${APPDIR}/usr/share/icons/hicolor/512x512/apps" "${DIST}"
 install -m 0755 "${PROJECT_ROOT}/target/release/zm-container" "${APPDIR}/usr/bin/zm-container"
 install -m 0644 "${PROJECT_ROOT}/packaging/appimage/io.github.gcd-fj.zm-linux.desktop" "${APPDIR}/usr/share/applications/"
+LICENSE_DIR="${APPDIR}/usr/share/licenses/zm-container"
+install -Dm 0644 "${PROJECT_ROOT}/LICENSE" "${LICENSE_DIR}/LICENSE"
+install -m 0644 "${PROJECT_ROOT}/THIRD_PARTY_LICENSES.md" "${LICENSE_DIR}/"
+install -m 0644 "${PROJECT_ROOT}/vendor/ruffle/LICENSE.md" "${LICENSE_DIR}/RUFFLE-LICENSE.md"
 # Keep AppStream metadata out of local packages to avoid appimagetool
 # performing an online homepage check during an otherwise local build.
 install -m 0644 "${PROJECT_ROOT}/assets/io.github.gcd-fj.zm-linux.png" "${APPDIR}/usr/share/icons/hicolor/512x512/apps/"
